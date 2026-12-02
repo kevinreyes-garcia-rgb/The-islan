@@ -1,0 +1,2137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Isla Little Saint James 3D Ultra Realista | Página creada por Kirito</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Three.js r128 y OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #031120;
+            touch-action: none;
+        }
+        #canvas-container {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        .glass-panel {
+            background: rgba(8, 19, 34, 0.74);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 10px 35px rgba(0, 0, 0, 0.45);
+        }
+        .poi-label {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            background: rgba(6, 16, 30, 0.86);
+            color: #f8fafc;
+            padding: 5px 11px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+            border: 1px solid rgba(56, 189, 248, 0.5);
+            pointer-events: auto;
+            cursor: pointer;
+            white-space: nowrap;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+            transition: transform 0.2s ease, background 0.2s ease, opacity 0.25s ease;
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .poi-label:hover {
+            background: rgba(2, 132, 199, 0.95);
+            transform: translate(-50%, -110%) scale(1.06);
+            border-color: #bae6fd;
+        }
+        .poi-dot {
+            width: 7px;
+            height: 7px;
+            background-color: #38bdf8;
+            border-radius: 50%;
+            box-shadow: 0 0 8px #38bdf8;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Destello de relámpago en pantalla */
+        #lightning-flash {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at 50% 20%, rgba(224, 242, 254, 0.75), rgba(186, 230, 253, 0.25));
+            pointer-events: none;
+            opacity: 0;
+            z-index: 4;
+            transition: opacity 0.08s ease-out;
+        }
+        /* Mira central en primera persona */
+        #fp-crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 14px;
+            height: 14px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 15;
+            display: none;
+        }
+        #fp-crosshair::before, #fp-crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.75);
+            border-radius: 2px;
+            box-shadow: 0 0 4px rgba(0,0,0,0.8);
+        }
+        #fp-crosshair::before { top: 6px; left: 0; width: 14px; height: 2px; }
+        #fp-crosshair::after { left: 6px; top: 0; width: 2px; height: 14px; }
+
+        /* Joystick virtual táctil */
+        #joystick-zone {
+            position: fixed;
+            bottom: 118px;
+            left: 20px;
+            width: 112px;
+            height: 112px;
+            border-radius: 50%;
+            background: rgba(15, 23, 42, 0.45);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(6px);
+            z-index: 25;
+            display: none;
+            touch-action: none;
+        }
+        #joystick-knob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 44px;
+            height: 44px;
+            margin-left: -22px;
+            margin-top: -22px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #38bdf8, #0284c7);
+            border: 2px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="text-slate-100">
+
+    <!-- Pantalla de Carga -->
+    <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-b from-slate-950 via-sky-950 to-slate-900 transition-opacity duration-700">
+        <div class="flex flex-col items-center text-center px-6 max-w-md">
+            <div class="w-16 h-16 mb-4 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center shadow-lg shadow-sky-500/20">
+                <svg class="w-9 h-9 text-sky-400 animate-spin" style="animation-duration: 5s;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-1">Little Saint James 3D</h1>
+            <p class="text-xs font-bold uppercase tracking-widest text-amber-300 mb-3">Edición Ultra Realista • Clima y Caminata</p>
+            <p id="loading-status" class="text-sky-200/80 text-xs sm:text-sm mb-5">Compilando shaders oceánicos y topografía...</p>
+            <div class="w-64 h-2 bg-slate-800 rounded-full overflow-hidden mb-6 border border-white/10">
+                <div id="loading-bar" class="h-full bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-500 w-1/5 transition-all duration-300 rounded-full"></div>
+            </div>
+            <span class="px-5 py-2 rounded-full bg-amber-400/15 border border-amber-300/40 text-xs sm:text-sm font-bold text-amber-300 tracking-wide shadow-lg">
+                Página creada por Kirito
+            </span>
+        </div>
+    </div>
+
+    <!-- Destello de Tormenta -->
+    <div id="lightning-flash"></div>
+
+    <!-- Mira Primera Persona -->
+    <div id="fp-crosshair"></div>
+
+    <!-- Joystick Táctil para Primera Persona en Móvil -->
+    <div id="joystick-zone">
+        <div id="joystick-knob"></div>
+    </div>
+
+    <!-- Botón Saltar Táctil (visible en Primera Persona en móviles) -->
+    <button id="mobile-jump-btn" onclick="triggerJump()" class="fixed bottom-32 right-6 z-25 hidden w-14 h-14 rounded-full glass-panel border-2 border-sky-400/50 text-white font-bold text-xs shadow-xl active:scale-95 items-center justify-center">
+        SALTAR
+    </button>
+
+    <!-- Contenedor 3D -->
+    <div id="canvas-container"></div>
+
+    <!-- Etiquetas Flotantes 3D -->
+    <div id="labels-container" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+    <!-- BARRA SUPERIOR -->
+    <header class="fixed top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+        <!-- Identidad y Firma Obligatoria -->
+        <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 pointer-events-auto flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-md shrink-0">
+                <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-sm sm:text-base font-bold text-white leading-tight">Isla Little Saint James 3D</h1>
+                    <span id="hud-coords" class="hidden xl:inline-block text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900/70 text-cyan-300 border border-cyan-500/30">18.300°N 64.825°W</span>
+                </div>
+                <p class="text-xs font-extrabold text-amber-300 tracking-wide mt-0.5 drop-shadow">Página creada por Kirito</p>
+            </div>
+        </div>
+
+        <!-- Controles Principales: Modo Cámara + Climas + Audio + Subir -->
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+            <!-- Selector Modo Aéreo vs Primera Persona -->
+            <div class="glass-panel rounded-2xl p-1 flex items-center gap-1">
+                <button onclick="setCameraMode('aerial')" id="mode-aerial" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500 text-white shadow transition-all flex items-center gap-1.5">
+                    <span>🚁</span><span>Vista Aérea</span>
+                </button>
+                <button onclick="setCameraMode('walk')" id="mode-walk" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 transition-all flex items-center gap-1.5">
+                    <span>🚶</span><span>Caminar (1ª Persona)</span>
+                </button>
+            </div>
+
+            <!-- Botones Utilitarios -->
+            <div class="glass-panel rounded-2xl p-1 flex items-center gap-1">
+                <button onclick="toggleAudio()" id="btn-audio" title="Activar/Silenciar Sonido Ambiental (Mar, Viento, Lluvia, Truenos)" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 transition-all flex items-center gap-1">
+                    <span id="audio-icon">🔇</span><span class="hidden md:inline">Sonido</span>
+                </button>
+                <button onclick="toggleLabels()" id="btn-labels" title="Mostrar/Ocultar Etiquetas 3D" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-400/30 hover:bg-sky-500/30 transition-all flex items-center gap-1">
+                    <span>🏷️</span><span class="hidden md:inline">Etiquetas</span>
+                </button>
+                <button onclick="toggleDeployModal(true)" title="Publicar en GitHub Pages e InfinityFree" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/25 text-emerald-300 border border-emerald-400/40 hover:bg-emerald-500/35 transition-all flex items-center gap-1">
+                    <span>🚀</span><span class="hidden sm:inline">Subir Web</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- PANEL LATERAL DERECHO: SELECTOR DE TODOS LOS CLIMAS -->
+    <aside class="fixed top-20 right-3 sm:top-20 sm:right-4 z-20 pointer-events-auto">
+        <div class="glass-panel rounded-2xl p-1.5 flex flex-col gap-1">
+            <div class="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-sky-300/90 text-center border-b border-white/10">
+                Clima & Viento
+            </div>
+            <button onclick="setWeather('sunny')" id="w-sunny" class="weather-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-white shadow flex items-center gap-2 transition-all">
+                <span>☀️</span><span class="hidden sm:inline">Soleado</span>
+            </button>
+            <button onclick="setWeather('sunset')" id="w-sunset" class="weather-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 flex items-center gap-2 transition-all">
+                <span>🌅</span><span class="hidden sm:inline">Atardecer</span>
+            </button>
+            <button onclick="setWeather('windy')" id="w-windy" class="weather-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 flex items-center gap-2 transition-all">
+                <span>💨</span><span class="hidden sm:inline">Viento Fuerte</span>
+            </button>
+            <button onclick="setWeather('rain')" id="w-rain" class="weather-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 flex items-center gap-2 transition-all">
+                <span>🌧️</span><span class="hidden sm:inline">Lluvia Tropical</span>
+            </button>
+            <button onclick="setWeather('storm')" id="w-storm" class="weather-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 flex items-center gap-2 transition-all">
+                <span>⛈️</span><span class="hidden sm:inline">Tormenta</span>
+            </button>
+            <button onclick="setWeather('night')" id="w-night" class="weather-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 flex items-center gap-2 transition-all">
+                <span>🌙</span><span class="hidden sm:inline">Noche</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- BANNER DE AYUDA MODO PRIMERA PERSONA -->
+    <div id="walk-help-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-20 hidden glass-panel rounded-2xl px-4 py-2 text-center pointer-events-auto max-w-md w-[90%]">
+        <p class="text-xs font-bold text-amber-300">🚶 Modo Primera Persona Activo</p>
+        <p id="walk-help-text" class="text-[11px] text-slate-200 mt-0.5">PC: WASD/Flechas para caminar • Shift correr • Espacio saltar • Clic y arrastra (o bloquea ratón) para mirar.</p>
+    </div>
+
+    <!-- BARRA INFERIOR: PUNTOS DE INTERÉS Y TELETRANSPORTE -->
+    <footer class="fixed bottom-2.5 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 z-20 flex flex-col items-center pointer-events-none">
+        <!-- Tarjeta de Información del Lugar -->
+        <div id="poi-info-card" class="glass-panel rounded-2xl px-4 py-2 mb-2 max-w-xl w-full pointer-events-auto flex items-center justify-between gap-3">
+            <div>
+                <div class="flex items-center gap-2">
+                    <h2 id="poi-title" class="text-xs sm:text-sm font-bold text-sky-300">Vista General Aérea</h2>
+                    <span id="weather-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-slate-200">☀️ 29°C • Brisa 12 km/h</span>
+                </div>
+                <p id="poi-desc" class="text-[11px] text-slate-300 leading-snug mt-0.5">Explora toda la isla desde el aire o cambia a "Caminar (1ª Persona)" para recorrer sus senderos, playas y edificios.</p>
+            </div>
+            <button onclick="toggleAutoRotate()" id="btn-rotate" title="Rotación orbital automática" class="shrink-0 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 transition-all">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Botones de Viaje Rápido / Teletransporte -->
+        <div class="glass-panel rounded-2xl p-1.5 pointer-events-auto max-w-full overflow-x-auto no-scrollbar flex items-center gap-1.5">
+            <button onclick="goToPOI('overview')" id="cam-overview" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-white shadow whitespace-nowrap transition-all">
+                🏝️ Panorámica
+            </button>
+            <button onclick="goToPOI('temple')" id="cam-temple" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 whitespace-nowrap transition-all">
+                🏛️ Templo Dorado
+            </button>
+            <button onclick="goToPOI('compound')" id="cam-compound" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 whitespace-nowrap transition-all">
+                🏡 Villas y Piscina
+            </button>
+            <button onclick="goToPOI('dock')" id="cam-dock" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 whitespace-nowrap transition-all">
+                🛥️ Muelle y Yates
+            </button>
+            <button onclick="goToPOI('helipad')" id="cam-helipad" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 whitespace-nowrap transition-all">
+                🚁 Helipuerto
+            </button>
+            <button onclick="goToPOI('beach')" id="cam-beach" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 whitespace-nowrap transition-all">
+                🏖️ Playa Turquesa
+            </button>
+            <button onclick="goToPOI('sundial')" id="cam-sundial" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 whitespace-nowrap transition-all">
+                🧭 Reloj de Sol
+            </button>
+        </div>
+
+        <div class="mt-1 text-[11px] text-white/80 font-semibold drop-shadow">
+            Página creada por Kirito • Compatible con GitHub Pages e InfinityFree
+        </div>
+    </footer>
+
+    <!-- Modal Guía GitHub Pages / InfinityFree -->
+    <div id="deploy-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="glass-panel rounded-3xl max-w-lg w-full p-6 border border-white/20 shadow-2xl relative">
+            <button onclick="toggleDeployModal(false)" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300">✕</button>
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 font-bold text-lg">🚀</div>
+                <div>
+                    <h3 class="text-lg font-bold text-white">Subir a GitHub Pages o InfinityFree</h3>
+                    <p class="text-xs text-amber-300 font-bold">Página creada por Kirito • 100% Un Solo Archivo</p>
+                </div>
+            </div>
+            <div class="space-y-2.5 text-xs sm:text-sm text-slate-200 leading-relaxed">
+                <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+                    <p class="font-semibold text-sky-300 mb-1">1. Archivo único autocontenido:</p>
+                    <p>Todo el motor 3D, shaders de agua, climas y texturas están dentro de <code class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">index.html</code>.</p>
+                </div>
+                <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+                    <p class="font-semibold text-sky-300 mb-1">2. GitHub Pages:</p>
+                    <p>Sube <code class="text-amber-300">index.html</code> a tu repositorio en GitHub → <b>Settings → Pages</b> → selecciona rama <b>main</b> y guarda.</p>
+                </div>
+                <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+                    <p class="font-semibold text-sky-300 mb-1">3. InfinityFree:</p>
+                    <p>Abre el <b>File Manager</b> de InfinityFree, entra a la carpeta <code class="text-amber-300">htdocs</code> y sube <code class="text-amber-300">index.html</code>.</p>
+                </div>
+            </div>
+            <div class="mt-5 flex flex-wrap items-center justify-end gap-2">
+                <button onclick="downloadHTML()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white text-xs font-bold shadow-lg transition-all">
+                    ⬇️ Descargar index.html listo
+                </button>
+                <button onclick="toggleDeployModal(false)" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition-all">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast de Notificación -->
+    <div id="toast" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-sky-600 text-white text-xs font-bold shadow-xl opacity-0 pointer-events-none transition-opacity duration-300">
+        Notificación
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * ISLA LITTLE SAINT JAMES 3D - EDICIÓN ULTRA REALISTA
+         * Página creada por Kirito
+         * ============================================================================
+         * Incluye:
+         * - Shader GLSL de Océano con Olas Gerstner, Espuma Costera y Reflejos Solares
+         * - Sistema de 6 Climas Dinámicos (Soleado, Atardecer, Viento, Lluvia, Tormenta, Noche)
+         * - Física de Viento en tiempo real para palmeras, arbustos y manga de viento
+         * - Modo Primera Persona (Caminata con colisión de terreno, salto, correr, joystick móvil)
+         * - Sintetizador Web Audio API opcional para olas, viento, lluvia y truenos
+         */
+
+        let scene, camera, renderer, controls;
+        let clock = new THREE.Clock();
+
+        // Elementos principales de escena
+        let oceanMesh, oceanUniforms;
+        let skyMesh, starField;
+        let sunLight, hemiLight, ambientLight, lightningLight;
+        let nightLights = [];
+        let boatsGroup, helicopterRotor, windsockMesh, poolWaterMesh;
+
+        // Sistemas de Vegetación con animación de viento
+        let swayPalms = [];
+        let swayBushes = [];
+
+        // Sistema de Clima y Partículas
+        let rainSystem, rainGeo;
+        let currentWeather = 'sunny';
+        let weatherState = {
+            windSpeed: 1.0,
+            windGust: 0.3,
+            waveHeight: 0.45,
+            waveSpeed: 1.0,
+            rainIntensity: 0.0,
+            lightningProb: 0.0,
+            fogDensity: 0.0020
+        };
+        let lightningTimer = 0;
+
+        // Modos de Cámara (Aéreo vs Primera Persona)
+        let cameraMode = 'aerial'; // 'aerial' | 'walk'
+        let isFlying = false;
+        let targetCamPos = new THREE.Vector3();
+        let targetLookAt = new THREE.Vector3();
+        let showLabels = true;
+        let autoRotate = false;
+
+        // Física y Controles Primera Persona
+        const player = {
+            pos: new THREE.Vector3(-12, 6, -16),
+            velY: 0,
+            yaw: 0.6,
+            pitch: -0.05,
+            eyeHeight: 1.75,
+            walkSpeed: 9.5,
+            sprintMultiplier: 1.75,
+            onGround: false,
+            bobTimer: 0
+        };
+        const keys = { w: false, a: false, s: false, d: false, shift: false };
+        let isDraggingLook = false;
+        let prevPointer = { x: 0, y: 0 };
+        let joystickVector = { x: 0, y: 0 };
+
+        // Sistema de Audio Ambiental Procedural (Web Audio API)
+        let audioCtx = null;
+        let isAudioEnabled = false;
+        let oceanGain, windGain, rainGain;
+
+        // Puntos de Interés (Coordenadas aéreas y coordenadas exactas para aterrizar a pie)
+        const POIS = {
+            overview: {
+                title: "Vista General Aérea",
+                desc: "Isla Little Saint James completa: 30 hectáreas rodeadas de arrecifes turquesa en las Islas Vírgenes.",
+                camPos: [0, 92, 132],
+                lookAt: [0, 5, 0],
+                walkPos: [-12, -16],
+                labelPos: null
+            },
+            temple: {
+                title: "El Templo Dorado",
+                desc: "Pabellón icónico a rayas azules y blancas con cúpula dorada en el acantilado suroeste.",
+                camPos: [-66, 20, 56],
+                lookAt: [-48, 11.5, 38],
+                walkPos: [-38, 32],
+                labelPos: [-48, 18.5, 38]
+            },
+            compound: {
+                title: "Villas y Piscina Infinita",
+                desc: "Residencia principal con techos turquesa, terrazas de piedra coralina, tumbonas y piscina.",
+                camPos: [15, 32, 46],
+                lookAt: [-2, 12.5, 6],
+                walkPos: [6, 16],
+                labelPos: [-2, 19, 6]
+            },
+            dock: {
+                title: "Muelle Principal y Yates",
+                desc: "Muelle de madera en la ensenada protegida con embarcaciones y pasarela hacia el interior.",
+                camPos: [-34, 22, -40],
+                lookAt: [-16, 3, -24],
+                walkPos: [-14, -15],
+                labelPos: [-16, 8, -24]
+            },
+            helipad: {
+                title: "Helipuerto y Helicóptero",
+                desc: "Plataforma circular con señalización 'H', manga de viento dinámica y helicóptero ejecutivo.",
+                camPos: [-38, 18, -4],
+                lookAt: [-24, 6, -14],
+                walkPos: [-16, -8],
+                labelPos: [-24, 10.5, -14]
+            },
+            beach: {
+                title: "Playa Arena Blanca y Arrecife",
+                desc: "Costa cristalina de aguas poco profundas con oleaje suave sobre arena coralina.",
+                camPos: [62, 24, -42],
+                lookAt: [28, 2, -16],
+                walkPos: [26, -16],
+                labelPos: [28, 6.5, -16]
+            },
+            sundial: {
+                title: "Reloj de Sol y Mirador",
+                desc: "Explanada circular pavimentada en la colina este con vistas panorámicas al canal.",
+                camPos: [48, 26, 34],
+                lookAt: [28, 13, 16],
+                walkPos: [21, 12],
+                labelPos: [28, 17, 16]
+            }
+        };
+
+        // ============================================================================
+        // FUNCIONES MATEMÁTICAS DE RUIDO Y ELEVACIÓN TOPOGRÁFICA
+        // ============================================================================
+        function fract(x) { return x - Math.floor(x); }
+        function hash2D(x, z) { return fract(Math.sin(x * 127.1 + z * 311.7) * 43758.5453123); }
+
+        function valueNoise(x, z) {
+            const ix = Math.floor(x), iz = Math.floor(z);
+            const fx = x - ix, fz = z - iz;
+            const ux = fx * fx * (3.0 - 2.0 * fx);
+            const uz = fz * fz * (3.0 - 2.0 * fz);
+            const a = hash2D(ix, iz), b = hash2D(ix + 1, iz);
+            const c = hash2D(ix, iz + 1), d = hash2D(ix + 1, iz + 1);
+            return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+        }
+
+        function fbm(x, z, octaves = 4) {
+            let value = 0, amp = 0.5, freq = 1.0;
+            for (let i = 0; i < octaves; i++) {
+                value += amp * valueNoise(x * freq, z * freq);
+                freq *= 2.04;
+                amp *= 0.5;
+            }
+            return value;
+        }
+
+        /**
+         * Elevación topográfica exacta de la isla (usada tanto para generar la malla
+         * como para la colisión de caminata en primera persona y espuma del océano).
+         */
+        function getIslandElevation(x, z) {
+            const angle = 0.58;
+            const cosA = Math.cos(angle), sinA = Math.sin(angle);
+            const rx = x * cosA - z * sinA;
+            const rz = x * sinA + z * cosA;
+
+            const normX = rx / 68.0;
+            const normZ = rz / 36.0;
+
+            const coastNoise = (fbm(x * 0.045 + 3.1, z * 0.045 - 1.7, 4) - 0.5) * 0.42;
+
+            // Ensenada del muelle al noroeste
+            const dockBayDist = Math.hypot((rx + 18) / 16, (rz + 26) / 14);
+            const dockIndent = dockBayDist < 1.0 ? (1.0 - dockBayDist) * 0.46 : 0;
+
+            // Promontorio del templo al suroeste
+            const templePromDist = Math.hypot((rx + 56) / 16, (rz - 6) / 14);
+            const templeBoost = templePromDist < 1.0 ? (1.0 - templePromDist) * 0.28 : 0;
+
+            const radialDist = Math.sqrt(normX * normX + normZ * normZ) + coastNoise + dockIndent - templeBoost;
+
+            if (radialDist > 1.0) {
+                const seaDepth = Math.min((radialDist - 1.0) * 14.5, 14.0);
+                return -0.55 - seaDepth;
+            }
+
+            const landFactor = 1.0 - radialDist;
+            let baseHeight = Math.pow(landFactor, 0.72) * 17.5;
+            const hills = fbm(x * 0.06, z * 0.06, 4) * 5.4 * landFactor;
+            baseHeight += hills;
+
+            // Mesetas niveladas para arquitectura
+            // 1. Templo (-48, 38)
+            const dTemple = Math.hypot(x + 48, z - 38);
+            if (dTemple < 11.5) {
+                const t = Math.max(0, Math.min(1, (dTemple - 6.5) / 5.0));
+                baseHeight = THREE.MathUtils.lerp(10.6, baseHeight, t);
+            }
+            // 2. Complejo Principal (-2, 6)
+            const dCompound = Math.hypot((x + 2) / 19, (z - 6) / 15);
+            if (dCompound < 1.25) {
+                const t = Math.max(0, Math.min(1, (dCompound - 0.78) / 0.47));
+                baseHeight = THREE.MathUtils.lerp(11.8, baseHeight, t);
+            }
+            // 3. Helipuerto (-24, -14)
+            const dHeli = Math.hypot(x + 24, z + 14);
+            if (dHeli < 9.5) {
+                const t = Math.max(0, Math.min(1, (dHeli - 5.8) / 3.7));
+                baseHeight = THREE.MathUtils.lerp(5.2, baseHeight, t);
+            }
+            // 4. Reloj de Sol (28, 16)
+            const dSundial = Math.hypot(x - 28, z - 16);
+            if (dSundial < 10) {
+                const t = Math.max(0, Math.min(1, (dSundial - 5.5) / 4.5));
+                baseHeight = THREE.MathUtils.lerp(12.2, baseHeight, t);
+            }
+
+            return baseHeight;
+        }
+
+        // ============================================================================
+        // INICIALIZACIÓN DE ESCENA
+        // ============================================================================
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x9bd7f2, 0.0020);
+
+            camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 1300);
+            camera.position.set(...POIS.overview.camPos);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.1;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.maxPolarAngle = Math.PI * 0.488;
+            controls.minDistance = 8;
+            controls.maxDistance = 270;
+            controls.target.set(...POIS.overview.lookAt);
+            controls.addEventListener('start', () => { isFlying = false; });
+
+            setLoadProgress(25, "Construyendo cielo atmosférico e iluminación...");
+            setupSkyAndLighting();
+
+            setLoadProgress(45, "Esculpiendo topografía, acantilados y playas...");
+            buildIslandTerrain();
+
+            setLoadProgress(65, "Compilando shader oceánico con olas y espuma...");
+            buildRealisticShaderOcean();
+
+            setLoadProgress(80, "Edificando Templo, Villas, Muelle y Helicóptero...");
+            buildDetailedArchitecture();
+
+            setLoadProgress(92, "Plantando palmeras con física de viento y clima...");
+            buildAnimatedVegetation();
+            buildRainSystem();
+            buildFloatingLabels();
+
+            setupInputs();
+            setLoadProgress(100, "¡Isla lista!");
+
+            setTimeout(() => {
+                const loader = document.getElementById('loading-screen');
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 700);
+            }, 450);
+
+            animate();
+        }
+
+        function setLoadProgress(pct, text) {
+            const bar = document.getElementById('loading-bar');
+            const st = document.getElementById('loading-status');
+            if (bar) bar.style.width = pct + '%';
+            if (st && text) st.textContent = text;
+        }
+
+        // ============================================================================
+        // CIELO, ESTRELLAS E ILUMINACIÓN DINÁMICA
+        // ============================================================================
+        function setupSkyAndLighting() {
+            const skyGeo = new THREE.SphereGeometry(620, 32, 24);
+            const skyMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false });
+            skyMesh = new THREE.Mesh(skyGeo, skyMat);
+            scene.add(skyMesh);
+
+            // Campo de estrellas para el modo Noche
+            const starGeo = new THREE.BufferGeometry();
+            const starCount = 1800;
+            const starPos = new Float32Array(starCount * 3);
+            for (let i = 0; i < starCount; i++) {
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(Math.random() * 0.85 + 0.1);
+                const r = 560;
+                starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                starPos[i * 3 + 1] = r * Math.cos(phi);
+                starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+            }
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+            const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.5, transparent: true, opacity: 0.0, fog: false });
+            starField = new THREE.Points(starGeo, starMat);
+            scene.add(starField);
+
+            ambientLight = new THREE.AmbientLight(0xdbeafe, 0.45);
+            scene.add(ambientLight);
+
+            hemiLight = new THREE.HemisphereLight(0x7dd3fc, 0x0d9488, 0.55);
+            scene.add(hemiLight);
+
+            sunLight = new THREE.DirectionalLight(0xfff7ed, 1.5);
+            sunLight.position.set(105, 130, 80);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 20;
+            sunLight.shadow.camera.far = 350;
+            const d = 100;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            sunLight.shadow.bias = -0.0005;
+            scene.add(sunLight);
+
+            // Luz de relámpago para tormenta eléctrica
+            lightningLight = new THREE.PointLight(0xe0f2fe, 0, 500);
+            lightningLight.position.set(0, 120, 0);
+            scene.add(lightningLight);
+
+            applySkyGradient(['#0c4a6e', '#38bdf8', '#bae6fd', '#e0f2fe']);
+        }
+
+        function applySkyGradient(stops) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 32;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 0, 256);
+            grad.addColorStop(0.0, stops[0]);
+            grad.addColorStop(0.45, stops[1]);
+            grad.addColorStop(0.78, stops[2]);
+            grad.addColorStop(1.0, stops[3]);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 32, 256);
+            skyMesh.material.map = new THREE.CanvasTexture(canvas);
+            skyMesh.material.needsUpdate = true;
+        }
+
+        // ============================================================================
+        // TERRENO TOPOGRÁFICO DETALLADO
+        // ============================================================================
+        function buildIslandTerrain() {
+            const size = 250;
+            const segments = 240;
+            const geo = new THREE.PlaneGeometry(size, size, segments, segments);
+            geo.rotateX(-Math.PI / 2);
+
+            const posAttr = geo.attributes.position;
+            const colors = [];
+
+            const cDeepSand = new THREE.Color(0xc2b280);
+            const cWhiteBeach = new THREE.Color(0xf7efe0);
+            const cWetSand = new THREE.Color(0xd6c7a9);
+            const cRock = new THREE.Color(0x6b6661);
+            const cGrass = new THREE.Color(0x3b7a2e);
+            const cJungle = new THREE.Color(0x1e4d20);
+            const cHill = new THREE.Color(0x528f3d);
+
+            for (let i = 0; i < posAttr.count; i++) {
+                const x = posAttr.getX(i);
+                const z = posAttr.getZ(i);
+                posAttr.setY(i, getIslandElevation(x, z));
+            }
+            geo.computeVertexNormals();
+            const normAttr = geo.attributes.normal;
+
+            for (let i = 0; i < posAttr.count; i++) {
+                const x = posAttr.getX(i);
+                const y = posAttr.getY(i);
+                const z = posAttr.getZ(i);
+                const ny = normAttr.getY(i);
+                const noiseVal = (fbm(x * 0.18, z * 0.18, 3) - 0.5) * 0.16;
+
+                const col = new THREE.Color();
+                if (y < 0.05) {
+                    col.copy(cDeepSand).lerp(cWetSand, Math.max(0, (y + 1.4) / 1.45));
+                } else if (y < 0.55) {
+                    col.copy(cWetSand).lerp(cWhiteBeach, (y - 0.05) / 0.5);
+                } else if (y < 1.75) {
+                    col.copy(cWhiteBeach);
+                } else if (ny < 0.77 && y < 12.0) {
+                    col.copy(cRock).offsetHSL(0, 0, noiseVal * 0.45);
+                } else {
+                    const mix = Math.min(1, Math.max(0, (y - 1.75) / 9.5));
+                    col.copy(cGrass).lerp(cJungle, mix * 0.65);
+                    if (y > 12.5) col.lerp(cHill, 0.35);
+                    col.offsetHSL(noiseVal * 0.08, noiseVal * 0.15, noiseVal * 0.25);
+                }
+                colors.push(col.r, col.g, col.b);
+            }
+
+            geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+            const mat = new THREE.MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.85,
+                metalness: 0.05
+            });
+            const terrain = new THREE.Mesh(geo, mat);
+            terrain.receiveShadow = true;
+            terrain.castShadow = true;
+            scene.add(terrain);
+        }
+
+        // ============================================================================
+        // SHADER GLSL OCEÁNICO REALISTA (OLAS, ESPUMA COSTERA Y REFLEJOS SOLARES)
+        // ============================================================================
+        function buildRealisticShaderOcean() {
+            const oceanSize = 1200;
+            const segments = 240;
+            const oceanGeo = new THREE.PlaneGeometry(oceanSize, oceanSize, segments, segments);
+            oceanGeo.rotateX(-Math.PI / 2);
+
+            // Almacenar profundidad del fondo marino en cada vértice para el shader
+            const posAttr = oceanGeo.attributes.position;
+            const depthArray = new Float32Array(posAttr.count);
+            for (let i = 0; i < posAttr.count; i++) {
+                const x = posAttr.getX(i);
+                const z = posAttr.getZ(i);
+                const groundY = getIslandElevation(x, z);
+                depthArray[i] = Math.max(0.0, -groundY);
+            }
+            oceanGeo.setAttribute('aDepth', new THREE.BufferAttribute(depthArray, 1));
+
+            oceanUniforms = {
+                uTime: { value: 0 },
+                uWaveHeight: { value: 0.45 },
+                uWaveSpeed: { value: 1.0 },
+                uSunDir: { value: new THREE.Vector3(0.6, 0.75, 0.45).normalize() },
+                uSunColor: { value: new THREE.Color(0xfffbeb) },
+                uShallowColor: { value: new THREE.Color(0x2dd4bf) },
+                uMidColor: { value: new THREE.Color(0x0284c7) },
+                uDeepColor: { value: new THREE.Color(0x05284d) },
+                uFogColor: { value: new THREE.Color(0x9bd7f2) },
+                uFogDensity: { value: 0.0020 }
+            };
+
+            const vertexShader = `
+                uniform float uTime;
+                uniform float uWaveHeight;
+                uniform float uWaveSpeed;
+                attribute float aDepth;
+
+                varying float vDepth;
+                varying vec3 vWorldPos;
+                varying vec3 vNormal;
+                varying float vCrest;
+
+                // Olas armónicas direccionales tipo Gerstner simplificado
+                float calcWave(vec2 p, float t) {
+                    float w1 = sin(p.x * 0.14 + p.y * 0.09 + t * 1.6) * 0.45;
+                    float w2 = sin(p.x * -0.11 + p.y * 0.18 + t * 1.35) * 0.35;
+                    float w3 = cos(p.x * 0.25 - p.y * 0.22 + t * 2.1) * 0.20;
+                    float w4 = sin(length(p) * 0.12 - t * 1.8) * 0.15;
+                    return (w1 + w2 + w3 + w4);
+                }
+
+                void main() {
+                    vDepth = aDepth;
+                    vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+                    float t = uTime * uWaveSpeed;
+
+                    // Amortiguar olas cerca de la orilla muy poco profunda
+                    float shoreDamp = clamp(aDepth / 2.2, 0.18, 1.0);
+                    float h = calcWave(worldPosition.xz, t) * uWaveHeight * shoreDamp;
+                    worldPosition.y += h;
+                    vCrest = h / max(uWaveHeight, 0.01);
+
+                    // Calcular normal analítica aproximada mediante diferencias finitas
+                    float eps = 0.35;
+                    float hx = calcWave(worldPosition.xz + vec2(eps, 0.0), t) * uWaveHeight * shoreDamp;
+                    float hz = calcWave(worldPosition.xz + vec2(0.0, eps), t) * uWaveHeight * shoreDamp;
+                    vNormal = normalize(vec3(h - hx, eps, h - hz));
+
+                    vWorldPos = worldPosition.xyz;
+                    gl_Position = projectionMatrix * viewMatrix * worldPosition;
+                }
+            `;
+
+            const fragmentShader = `
+                uniform float uTime;
+                uniform vec3 uSunDir;
+                uniform vec3 uSunColor;
+                uniform vec3 uShallowColor;
+                uniform vec3 uMidColor;
+                uniform vec3 uDeepColor;
+                uniform vec3 uFogColor;
+                uniform float uFogDensity;
+
+                varying float vDepth;
+                varying vec3 vWorldPos;
+                varying vec3 vNormal;
+                varying float vCrest;
+
+                // Ruido suave para textura de espuma y micro-ondas
+                float hash(vec2 p) {
+                    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+                }
+                float noise(vec2 p) {
+                    vec2 i = floor(p);
+                    vec2 f = fract(p);
+                    vec2 u = f * f * (3.0 - 2.0 * f);
+                    return mix(
+                        mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+                        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+                        u.y
+                    );
+                }
+
+                void main() {
+                    // Micro-relieve de superficie
+                    float n1 = noise(vWorldPos.xz * 0.9 + vec2(uTime * 0.4, -uTime * 0.3));
+                    float n2 = noise(vWorldPos.xz * 2.3 - vec2(uTime * 0.5, uTime * 0.45));
+                    vec3 N = normalize(vNormal + vec3((n1 - 0.5) * 0.14, 0.0, (n2 - 0.5) * 0.14));
+
+                    // Color según profundidad del agua (Turquesa cristalino -> Azul Caribe -> Azul Profundo)
+                    vec3 waterCol;
+                    if (vDepth < 3.6) {
+                        waterCol = mix(uShallowColor, uMidColor, clamp(vDepth / 3.6, 0.0, 1.0));
+                    } else {
+                        waterCol = mix(uMidColor, uDeepColor, clamp((vDepth - 3.6) / 9.5, 0.0, 1.0));
+                    }
+
+                    // Iluminación difusa + Fresnel
+                    vec3 V = normalize(cameraPosition - vWorldPos);
+                    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.5);
+                    float diff = max(dot(N, uSunDir), 0.25);
+                    waterCol *= (0.65 + 0.45 * diff);
+                    waterCol = mix(waterCol, uFogColor * 0.85, fresnel * 0.42);
+
+                    // Destello especular del sol/luna sobre las olas
+                    vec3 H = normalize(uSunDir + V);
+                    float spec = pow(max(dot(N, H), 0.0), 180.0);
+                    waterCol += uSunColor * spec * 1.4;
+
+                    // Espuma blanca animada rompiendo en la orilla y crestas
+                    float shoreWave = sin(vDepth * 5.5 - uTime * 2.8 + n1 * 3.0);
+                    float shoreFoam = smoothstep(1.35, 0.05, vDepth) * smoothstep(0.15, 0.75, shoreWave * 0.5 + n2 * 0.65);
+                    float crestFoam = smoothstep(0.62, 0.98, vCrest + (n1 - 0.4) * 0.35) * 0.55;
+                    float totalFoam = clamp(shoreFoam + crestFoam, 0.0, 1.0);
+
+                    waterCol = mix(waterCol, vec3(0.96, 0.99, 1.0), totalFoam * 0.85);
+
+                    // Transparencia en la orilla ultra poco profunda
+                    float alpha = clamp(0.68 + vDepth * 0.22 + totalFoam * 0.3, 0.68, 0.97);
+
+                    // Niebla exponencial integrada
+                    float dist = length(cameraPosition - vWorldPos);
+                    float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
+                    waterCol = mix(waterCol, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+                    gl_FragColor = vec4(waterCol, alpha);
+                }
+            `;
+
+            const oceanMat = new THREE.ShaderMaterial({
+                uniforms: oceanUniforms,
+                vertexShader,
+                fragmentShader,
+                transparent: true
+            });
+
+            oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+            scene.add(oceanMesh);
+        }
+
+        // ============================================================================
+        // ARQUITECTURA DETALLADA DE LA ISLA
+        // ============================================================================
+        function createTempleTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(0, 0, 512, 512);
+
+            ctx.fillStyle = '#1d4ed8';
+            for (let y = 0; y < 512; y += 64) {
+                ctx.fillRect(0, y, 512, 32);
+            }
+
+            // Arco principal oscuro
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(256, 335, 56, Math.PI, 0);
+            ctx.lineTo(312, 512);
+            ctx.lineTo(200, 512);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 10;
+            ctx.stroke();
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function createHelipadTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(0, 0, 256, 256);
+
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 12;
+            ctx.beginPath();
+            ctx.arc(128, 128, 102, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 124px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('H', 128, 134);
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function buildDetailedArchitecture() {
+            const group = new THREE.Group();
+            scene.add(group);
+
+            const whiteWall = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.42 });
+            const coralStone = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.72 });
+            const turquoiseRoof = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.32, metalness: 0.12 });
+            const goldDomeMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.2, metalness: 0.88 });
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.78 });
+
+            // 1. EL TEMPLO CON CÚPULA DORADA (-48, 38)
+            const temple = new THREE.Group();
+            temple.position.set(-48, getIslandElevation(-48, 38), 38);
+
+            const plaza = new THREE.Mesh(new THREE.BoxGeometry(13, 1.0, 13), coralStone);
+            plaza.position.y = 0.35;
+            plaza.receiveShadow = true;
+            temple.add(plaza);
+
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(7.4, 7.0, 7.4),
+                new THREE.MeshStandardMaterial({ map: createTempleTexture(), roughness: 0.38 })
+            );
+            body.position.y = 4.3;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            temple.add(body);
+
+            const cornice = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.55, 8.0), whiteWall);
+            cornice.position.y = 8.0;
+            temple.add(cornice);
+
+            const drum = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.0, 1.1, 20), whiteWall);
+            drum.position.y = 8.7;
+            temple.add(drum);
+
+            const dome = new THREE.Mesh(
+                new THREE.SphereGeometry(2.8, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.52),
+                goldDomeMat
+            );
+            dome.position.y = 9.2;
+            dome.castShadow = true;
+            temple.add(dome);
+
+            const tLight = new THREE.PointLight(0xfbbf24, 0, 32);
+            tLight.position.set(0, 5.5, 0);
+            temple.add(tLight);
+            nightLights.push(tLight);
+            group.add(temple);
+
+            // 2. COMPLEJO PRINCIPAL, VILLAS, TUMBONAS Y PISCINA (-2, 6)
+            const compound = new THREE.Group();
+            compound.position.set(-2, getIslandElevation(-2, 6), 6);
+            compound.rotation.y = 0.52;
+
+            const terrace = new THREE.Mesh(new THREE.BoxGeometry(28, 1.0, 20), coralStone);
+            terrace.position.y = 0.3;
+            terrace.receiveShadow = true;
+            compound.add(terrace);
+
+            function makeVilla(w, h, d, x, z, rotY = 0) {
+                const v = new THREE.Group();
+                v.position.set(x, 0.8, z);
+                v.rotation.y = rotY;
+
+                const walls = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), whiteWall);
+                walls.position.y = h / 2;
+                walls.castShadow = true;
+                walls.receiveShadow = true;
+                v.add(walls);
+
+                const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.74, h * 0.65, 4), turquoiseRoof);
+                roof.position.y = h + (h * 0.32);
+                roof.rotation.y = Math.PI / 4;
+                roof.castShadow = true;
+                v.add(roof);
+
+                // Ventanales panorámicos
+                const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.8 });
+                const win = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.68, h * 0.42), glassMat);
+                win.position.set(0, h * 0.48, d / 2 + 0.03);
+                v.add(win);
+
+                return v;
+            }
+
+            compound.add(makeVilla(10.5, 3.8, 7.8, 0, -3.0));
+            compound.add(makeVilla(6.8, 3.1, 5.8, -9.8, -1.2, 0.15));
+            compound.add(makeVilla(6.8, 3.1, 5.8, 9.8, -1.2, -0.15));
+
+            // Piscina Infinita
+            const poolMat = new THREE.MeshStandardMaterial({
+                color: 0x06b6d4,
+                roughness: 0.08,
+                metalness: 0.15,
+                emissive: 0x0891b2,
+                emissiveIntensity: 0.3
+            });
+            poolWaterMesh = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.32, 4.8), poolMat);
+            poolWaterMesh.position.set(0, 0.82, 5.0);
+            compound.add(poolWaterMesh);
+
+            // Tumbonas blancas junto a la piscina
+            for (let lx = -4; lx <= 4; lx += 2.6) {
+                const lounger = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 2.0), whiteWall);
+                lounger.position.set(lx, 0.95, 8.3);
+                compound.add(lounger);
+            }
+
+            const cLight = new THREE.PointLight(0x38bdf8, 0, 42);
+            cLight.position.set(0, 4.5, 4);
+            compound.add(cLight);
+            nightLights.push(cLight);
+            group.add(compound);
+
+            // Villas de invitados adicionales
+            const g1 = makeVilla(5.8, 2.8, 5.0, 12, -14, -0.4);
+            g1.position.y = getIslandElevation(12, -14);
+            group.add(g1);
+
+            const g2 = makeVilla(5.2, 2.7, 4.6, -18, 18, 0.8);
+            g2.position.y = getIslandElevation(-18, 18);
+            group.add(g2);
+
+            // Paneles solares en colina norte (18, -6)
+            const solarY = getIslandElevation(18, -6);
+            const solarMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.25, metalness: 0.75 });
+            for (let sx = 0; sx < 3; sx++) {
+                for (let sz = 0; sz < 2; sz++) {
+                    const panel = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 1.5), solarMat);
+                    panel.position.set(16 + sx * 2.8, solarY + 0.8, -8 + sz * 2.2);
+                    panel.rotation.x = 0.35;
+                    panel.castShadow = true;
+                    group.add(panel);
+                }
+            }
+
+            // 3. HELIPUERTO, HELICÓPTERO Y MANGA DE VIENTO (-24, -14)
+            const heliY = getIslandElevation(-24, -14);
+            const heliPad = new THREE.Mesh(
+                new THREE.CylinderGeometry(5.8, 6.1, 0.5, 36),
+                new THREE.MeshStandardMaterial({ map: createHelipadTexture(), roughness: 0.55 })
+            );
+            heliPad.position.set(-24, heliY + 0.2, -14);
+            heliPad.receiveShadow = true;
+            group.add(heliPad);
+
+            // Helicóptero estacionado en el helipuerto
+            const heli = new THREE.Group();
+            heli.position.set(-24, heliY + 0.5, -14);
+            heli.rotation.y = 0.7;
+
+            const fuselage = new THREE.Mesh(
+                new THREE.SphereGeometry(1.3, 16, 12),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.6 })
+            );
+            fuselage.scale.set(0.95, 0.9, 1.7);
+            fuselage.position.y = 1.1;
+            fuselage.castShadow = true;
+            heli.add(fuselage);
+
+            const tail = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.35, 3.2, 8),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a })
+            );
+            tail.rotation.x = Math.PI / 2;
+            tail.position.set(0, 1.25, -2.6);
+            heli.add(tail);
+
+            // Rotor principal animado
+            helicopterRotor = new THREE.Group();
+            helicopterRotor.position.set(0, 2.35, 0);
+            const blade1 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.05, 0.24), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+            const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 5.6), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+            helicopterRotor.add(blade1, blade2);
+            heli.add(helicopterRotor);
+            group.add(heli);
+
+            // Manga de viento (Windsock) junto al helipuerto que responde al viento
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 8), whiteWall);
+            pole.position.set(-17.5, heliY + 2.1, -12);
+            group.add(pole);
+
+            windsockMesh = new THREE.Mesh(
+                new THREE.ConeGeometry(0.32, 1.6, 12, 1, true),
+                new THREE.MeshStandardMaterial({ color: 0xf97316, side: THREE.DoubleSide })
+            );
+            windsockMesh.geometry.translate(0, -0.8, 0);
+            windsockMesh.geometry.rotateZ(Math.PI / 2);
+            windsockMesh.position.set(-17.5, heliY + 4.0, -12);
+            group.add(windsockMesh);
+
+            // 4. MUELLE DE MADERA Y YATES (-16, -24)
+            const dock = new THREE.Group();
+            dock.position.set(-16, 0.65, -24);
+            dock.rotation.y = 0.65;
+
+            const pier = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, 19), woodMat);
+            pier.castShadow = true;
+            pier.receiveShadow = true;
+            dock.add(pier);
+
+            const tEnd = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.35, 2.6), woodMat);
+            tEnd.position.set(0, 0, -9.5);
+            tEnd.castShadow = true;
+            dock.add(tEnd);
+
+            const postGeo = new THREE.CylinderGeometry(0.18, 0.18, 2.5, 8);
+            for (let z = -9; z <= 9; z += 4.5) {
+                const p1 = new THREE.Mesh(postGeo, woodMat); p1.position.set(-1.15, -0.5, z);
+                const p2 = new THREE.Mesh(postGeo, woodMat); p2.position.set(1.15, -0.5, z);
+                dock.add(p1, p2);
+            }
+
+            // Farolas del muelle para la noche
+            const dockLight = new THREE.PointLight(0xfef08a, 0, 26);
+            dockLight.position.set(0, 2.5, -8);
+            dock.add(dockLight);
+            nightLights.push(dockLight);
+            group.add(dock);
+
+            // Embarcaciones animadas sobre las olas
+            boatsGroup = new THREE.Group();
+            scene.add(boatsGroup);
+
+            function createYacht(x, z, rotY, scale = 1.0) {
+                const b = new THREE.Group();
+                b.position.set(x, 0.1, z);
+                b.rotation.y = rotY;
+                b.scale.setScalar(scale);
+
+                const hull = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.05, 7.8), whiteWall);
+                hull.position.y = 0.3;
+                hull.castShadow = true;
+                b.add(hull);
+
+                const bow = new THREE.Mesh(new THREE.ConeGeometry(1.76, 2.9, 4), whiteWall);
+                bow.rotation.x = Math.PI / 2;
+                bow.rotation.y = Math.PI / 4;
+                bow.position.set(0, 0.3, 5.3);
+                b.add(bow);
+
+                const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.95, 3.8), whiteWall);
+                cabin.position.set(0, 1.15, -0.4);
+                b.add(cabin);
+
+                return b;
+            }
+            boatsGroup.add(createYacht(-25, -35, 0.85, 1.2));
+            boatsGroup.add(createYacht(-9, -39, 1.25, 0.9));
+            boatsGroup.add(createYacht(36, -34, -0.55, 1.35));
+
+            // 5. RELOJ DE SOL EN COLINA ESTE (28, 16)
+            const sunY = getIslandElevation(28, 16);
+            const sundial = new THREE.Group();
+            sundial.position.set(28, sunY + 0.15, 16);
+
+            const dialBase = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 5.7, 0.3, 32), coralStone);
+            dialBase.receiveShadow = true;
+            sundial.add(dialBase);
+
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(3.9, 4.4, 32),
+                new THREE.MeshBasicMaterial({ color: 0x0284c7, side: THREE.DoubleSide })
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = 0.17;
+            sundial.add(ring);
+
+            const gnomon = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.9, 8), goldDomeMat);
+            gnomon.position.y = 1.05;
+            gnomon.rotation.x = 0.35;
+            sundial.add(gnomon);
+            group.add(sundial);
+
+            // 6. SENDEROS DE PIEDRA CONECTANDO TODA LA ISLA
+            const pathCoords = [
+                [-48, 38], [-32, 26], [-18, 16], [-2, 6], [14, 11], [28, 16]
+            ].map(([px, pz]) => new THREE.Vector3(px, getIslandElevation(px, pz) + 0.22, pz));
+
+            const pathCurve = new THREE.CatmullRomCurve3(pathCoords);
+            const pathGeo = new THREE.TubeGeometry(pathCurve, 80, 0.85, 6, false);
+            pathGeo.scale(1, 0.14, 1);
+            const pathMesh = new THREE.Mesh(pathGeo, coralStone);
+            pathMesh.receiveShadow = true;
+            group.add(pathMesh);
+        }
+
+        // ============================================================================
+        // VEGETACIÓN CON FÍSICA DE VIENTO EN TIEMPO REAL
+        // ============================================================================
+        function buildAnimatedVegetation() {
+            const vegGroup = new THREE.Group();
+            scene.add(vegGroup);
+
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6d4c33, roughness: 0.88 });
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.6, side: THREE.DoubleSide });
+            const bushMat = new THREE.MeshStandardMaterial({ color: 0x1b5e20, roughness: 0.78 });
+            const flowerMat = new THREE.MeshStandardMaterial({ color: 0xd946ef, roughness: 0.65 }); // Buganvillas tropicales
+
+            function createSwayingPalm(x, y, z, scale, phase) {
+                const palm = new THREE.Group();
+                palm.position.set(x, y, z);
+                palm.scale.setScalar(scale);
+
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.3, 4.9, 7), trunkMat);
+                trunk.position.y = 2.4;
+                trunk.castShadow = true;
+                palm.add(trunk);
+
+                const crown = new THREE.Group();
+                crown.position.y = 4.7;
+                for (let i = 0; i < 8; i++) {
+                    const ang = (i / 8) * Math.PI * 2;
+                    const frond = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.9, 4), leafMat);
+                    frond.scale.set(1, 1, 0.24);
+                    frond.position.set(Math.cos(ang) * 1.15, -0.2, Math.sin(ang) * 1.15);
+                    frond.rotation.z = Math.PI * 0.42;
+                    frond.rotation.y = -ang;
+                    frond.castShadow = true;
+                    crown.add(frond);
+                }
+                palm.add(crown);
+                vegGroup.add(palm);
+
+                swayPalms.push({
+                    group: palm,
+                    crown: crown,
+                    baseRotZ: (hash2D(x, z) - 0.5) * 0.24,
+                    baseRotX: (hash2D(z, x) - 0.5) * 0.24,
+                    phase: phase
+                });
+            }
+
+            let placed = 0, attempts = 0;
+            while (placed < 165 && attempts < 1500) {
+                attempts++;
+                const x = (hash2D(attempts * 1.37, 7.13) - 0.5) * 136;
+                const z = (hash2D(3.71, attempts * 1.93) - 0.5) * 112;
+                const y = getIslandElevation(x, z);
+
+                if (y > 1.75 && y < 18.5) {
+                    const nearTemple = Math.hypot(x + 48, z - 38) < 10.0;
+                    const nearCompound = Math.hypot(x + 2, z - 6) < 17.5;
+                    const nearHeli = Math.hypot(x + 24, z + 14) < 9.0;
+                    const nearSundial = Math.hypot(x - 28, z - 16) < 8.0;
+
+                    if (!nearTemple && !nearCompound && !nearHeli && !nearSundial) {
+                        const scale = 0.78 + hash2D(x, z) * 0.55;
+                        const phase = hash2D(x * 2, z * 2) * Math.PI * 2;
+
+                        if (placed % 4 === 0) {
+                            const bush = new THREE.Mesh(
+                                new THREE.DodecahedronGeometry(1.25 * scale, 1),
+                                placed % 8 === 0 ? flowerMat : bushMat
+                            );
+                            bush.position.set(x, y + 0.65 * scale, z);
+                            bush.castShadow = true;
+                            vegGroup.add(bush);
+                            swayBushes.push({ mesh: bush, phase: phase });
+                        } else {
+                            createSwayingPalm(x, y - 0.2, z, scale, phase);
+                        }
+                        placed++;
+                    }
+                }
+            }
+        }
+
+        // ============================================================================
+        // SISTEMA DE PARTÍCULAS DE LLUVIA TROPICAL Y TORMENTA
+        // ============================================================================
+        function buildRainSystem() {
+            const rainCount = 6500;
+            rainGeo = new THREE.BufferGeometry();
+            const positions = new Float32Array(rainCount * 3);
+
+            for (let i = 0; i < rainCount; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 260;
+                positions[i * 3 + 1] = Math.random() * 110;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 260;
+            }
+            rainGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+            const rainMat = new THREE.PointsMaterial({
+                color: 0xcbd5e1,
+                size: 0.42,
+                transparent: true,
+                opacity: 0.0,
+                depthWrite: false
+            });
+
+            rainSystem = new THREE.Points(rainGeo, rainMat);
+            scene.add(rainSystem);
+        }
+
+        // ============================================================================
+        // CONTROLADOR DE TODOS LOS CLIMAS
+        // ============================================================================
+        function setWeather(mode) {
+            currentWeather = mode;
+
+            // Actualizar botones UI
+            document.querySelectorAll('.weather-btn').forEach(btn => {
+                btn.classList.remove('bg-sky-500', 'text-white', 'font-semibold', 'shadow');
+                btn.classList.add('text-slate-200', 'font-medium');
+            });
+            const active = document.getElementById(`w-${mode}`);
+            if (active) {
+                active.classList.remove('text-slate-200', 'font-medium');
+                active.classList.add('bg-sky-500', 'text-white', 'font-semibold', 'shadow');
+            }
+
+            const badge = document.getElementById('weather-badge');
+            starField.material.opacity = 0.0;
+
+            if (mode === 'sunny') {
+                applySkyGradient(['#0c4a6e', '#38bdf8', '#bae6fd', '#e0f2fe']);
+                scene.fog.color.setHex(0x9bd7f2);
+                scene.fog.density = 0.0019;
+                sunLight.color.setHex(0xfffbeb);
+                sunLight.intensity = 1.5;
+                sunLight.position.set(105, 130, 80);
+                hemiLight.intensity = 0.58;
+                ambientLight.intensity = 0.46;
+                nightLights.forEach(l => l.intensity = 0);
+
+                weatherState = { windSpeed: 1.0, windGust: 0.25, waveHeight: 0.45, waveSpeed: 1.0, rainIntensity: 0.0, lightningProb: 0 };
+                oceanUniforms.uSunColor.value.setHex(0xfffbeb);
+                oceanUniforms.uShallowColor.value.setHex(0x2dd4bf);
+                oceanUniforms.uMidColor.value.setHex(0x0284c7);
+                oceanUniforms.uDeepColor.value.setHex(0x05284d);
+                badge.textContent = "☀️ 29°C • Brisa 12 km/h";
+
+            } else if (mode === 'sunset') {
+                applySkyGradient(['#1e1b4b', '#9d174d', '#f97316', '#fde047']);
+                scene.fog.color.setHex(0xfb923c);
+                scene.fog.density = 0.0024;
+                sunLight.color.setHex(0xffedd5);
+                sunLight.intensity = 1.4;
+                sunLight.position.set(-140, 32, 45);
+                hemiLight.intensity = 0.42;
+                ambientLight.intensity = 0.36;
+                nightLights.forEach(l => l.intensity = 0.9);
+
+                weatherState = { windSpeed: 0.85, windGust: 0.2, waveHeight: 0.38, waveSpeed: 0.85, rainIntensity: 0.0, lightningProb: 0 };
+                oceanUniforms.uSunColor.value.setHex(0xfdba74);
+                oceanUniforms.uShallowColor.value.setHex(0x14b8a6);
+                oceanUniforms.uMidColor.value.setHex(0x0369a1);
+                oceanUniforms.uDeepColor.value.setHex(0x082f49);
+                badge.textContent = "🌅 26°C • Calma 9 km/h";
+
+            } else if (mode === 'windy') {
+                applySkyGradient(['#334155', '#64748b', '#94a3b8', '#cbd5e1']);
+                scene.fog.color.setHex(0x94a3b8);
+                scene.fog.density = 0.0030;
+                sunLight.color.setHex(0xf1f5f9);
+                sunLight.intensity = 1.05;
+                sunLight.position.set(80, 110, 60);
+                hemiLight.intensity = 0.5;
+                ambientLight.intensity = 0.45;
+                nightLights.forEach(l => l.intensity = 0);
+
+                weatherState = { windSpeed: 2.8, windGust: 1.15, waveHeight: 1.15, waveSpeed: 1.65, rainIntensity: 0.0, lightningProb: 0 };
+                oceanUniforms.uSunColor.value.setHex(0xe2e8f0);
+                oceanUniforms.uShallowColor.value.setHex(0x0d9488);
+                oceanUniforms.uMidColor.value.setHex(0x0369a1);
+                oceanUniforms.uDeepColor.value.setHex(0x0c4a6e);
+                badge.textContent = "💨 24°C • Ráfagas 52 km/h";
+
+            } else if (mode === 'rain') {
+                applySkyGradient(['#1e293b', '#334155', '#475569', '#64748b']);
+                scene.fog.color.setHex(0x475569);
+                scene.fog.density = 0.0046;
+                sunLight.color.setHex(0xcbd5e1);
+                sunLight.intensity = 0.65;
+                hemiLight.intensity = 0.42;
+                ambientLight.intensity = 0.42;
+                nightLights.forEach(l => l.intensity = 1.1);
+
+                weatherState = { windSpeed: 2.1, windGust: 0.8, waveHeight: 0.95, waveSpeed: 1.45, rainIntensity: 0.68, lightningProb: 0 };
+                oceanUniforms.uSunColor.value.setHex(0x94a3b8);
+                oceanUniforms.uShallowColor.value.setHex(0x0f766e);
+                oceanUniforms.uMidColor.value.setHex(0x1e3a8a);
+                oceanUniforms.uDeepColor.value.setHex(0x0f172a);
+                badge.textContent = "🌧️ 22°C • Lluvia Tropical";
+
+            } else if (mode === 'storm') {
+                applySkyGradient(['#020617', '#0f172a', '#1e293b', '#334155']);
+                scene.fog.color.setHex(0x1e293b);
+                scene.fog.density = 0.0058;
+                sunLight.color.setHex(0x94a3b8);
+                sunLight.intensity = 0.35;
+                hemiLight.intensity = 0.25;
+                ambientLight.intensity = 0.3;
+                nightLights.forEach(l => l.intensity = 1.8);
+
+                weatherState = { windSpeed: 3.8, windGust: 1.6, waveHeight: 1.65, waveSpeed: 2.1, rainIntensity: 0.92, lightningProb: 0.015 };
+                oceanUniforms.uSunColor.value.setHex(0x64748b);
+                oceanUniforms.uShallowColor.value.setHex(0x115e59);
+                oceanUniforms.uMidColor.value.setHex(0x172554);
+                oceanUniforms.uDeepColor.value.setHex(0x020617);
+                badge.textContent = "⛈️ 20°C • Tormenta 78 km/h";
+
+            } else if (mode === 'night') {
+                applySkyGradient(['#010409', '#091124', '#0f172a', '#1e293b']);
+                scene.fog.color.setHex(0x070f1e);
+                scene.fog.density = 0.0024;
+                sunLight.color.setHex(0x93c5fd);
+                sunLight.intensity = 0.35;
+                sunLight.position.set(-80, 100, -70);
+                hemiLight.intensity = 0.22;
+                ambientLight.intensity = 0.24;
+                nightLights.forEach(l => l.intensity = 2.6);
+                starField.material.opacity = 0.9;
+
+                weatherState = { windSpeed: 0.7, windGust: 0.15, waveHeight: 0.32, waveSpeed: 0.75, rainIntensity: 0.0, lightningProb: 0 };
+                oceanUniforms.uSunColor.value.setHex(0xbae6fd);
+                oceanUniforms.uShallowColor.value.setHex(0x0d9488);
+                oceanUniforms.uMidColor.value.setHex(0x075985);
+                oceanUniforms.uDeepColor.value.setHex(0x020617);
+                badge.textContent = "🌙 23°C • Noche Estrellada";
+            }
+
+            // Sincronizar uniforms del shader del océano
+            oceanUniforms.uWaveHeight.value = weatherState.waveHeight;
+            oceanUniforms.uWaveSpeed.value = weatherState.waveSpeed;
+            oceanUniforms.uSunDir.value.copy(sunLight.position).normalize();
+            oceanUniforms.uFogColor.value.copy(scene.fog.color);
+            oceanUniforms.uFogDensity.value = scene.fog.density;
+            rainSystem.material.opacity = weatherState.rainIntensity;
+
+            updateAudioMix();
+        }
+
+        // ============================================================================
+        // MODO PRIMERA PERSONA (CAMINAR POR LA ISLA) Y CONTROLES DE CÁMARA
+        // ============================================================================
+        function setCameraMode(mode) {
+            cameraMode = mode;
+            const btnAerial = document.getElementById('mode-aerial');
+            const btnWalk = document.getElementById('mode-walk');
+            const crosshair = document.getElementById('fp-crosshair');
+            const helpBanner = document.getElementById('walk-help-banner');
+            const joyZone = document.getElementById('joystick-zone');
+            const jumpBtn = document.getElementById('mobile-jump-btn');
+
+            if (mode === 'walk') {
+                btnWalk.classList.add('bg-sky-500', 'text-white', 'font-bold', 'shadow');
+                btnWalk.classList.remove('text-slate-200', 'font-semibold');
+                btnAerial.classList.remove('bg-sky-500', 'text-white', 'font-bold', 'shadow');
+                btnAerial.classList.add('text-slate-200', 'font-semibold');
+
+                controls.enabled = false;
+                autoRotate = false;
+                isFlying = false;
+                crosshair.style.display = 'block';
+                helpBanner.style.display = 'block';
+
+                // Mostrar controles táctiles si es pantalla táctil o pequeña
+                if ('ontouchstart' in window || window.innerWidth < 900) {
+                    joyZone.style.display = 'block';
+                    jumpBtn.style.display = 'flex';
+                    document.getElementById('walk-help-text').textContent = "Táctil: Usa el joystick izquierdo para caminar y arrastra el lado derecho para mirar.";
+                }
+
+                // Colocar al jugador en tierra firme si estaba muy lejos en el mar
+                if (Math.hypot(camera.position.x, camera.position.z) > 65 || getIslandElevation(camera.position.x, camera.position.z) < 0.2) {
+                    player.pos.set(-14, getIslandElevation(-14, -15) + player.eyeHeight, -15);
+                } else {
+                    player.pos.set(
+                        camera.position.x,
+                        Math.max(0.3, getIslandElevation(camera.position.x, camera.position.z)) + player.eyeHeight,
+                        camera.position.z
+                    );
+                }
+                player.velY = 0;
+                showToast("🚶 Modo Primera Persona: ¡Camina por la isla!");
+
+            } else {
+                btnAerial.classList.add('bg-sky-500', 'text-white', 'font-bold', 'shadow');
+                btnAerial.classList.remove('text-slate-200', 'font-semibold');
+                btnWalk.classList.remove('bg-sky-500', 'text-white', 'font-bold', 'shadow');
+                btnWalk.classList.add('text-slate-200', 'font-semibold');
+
+                controls.enabled = true;
+                crosshair.style.display = 'none';
+                helpBanner.style.display = 'none';
+                joyZone.style.display = 'none';
+                jumpBtn.style.display = 'none';
+
+                if (document.pointerLockElement) {
+                    document.exitPointerLock();
+                }
+
+                // Elevar cámara suavemente a vista aérea desde posición actual
+                targetCamPos.set(player.pos.x + 25, 45, player.pos.z + 35);
+                targetLookAt.set(player.pos.x, 8, player.pos.z);
+                isFlying = true;
+            }
+        }
+
+        function goToPOI(key) {
+            const poi = POIS[key];
+            if (!poi) return;
+
+            document.getElementById('poi-title').textContent = poi.title;
+            document.getElementById('poi-desc').textContent = poi.desc;
+
+            document.querySelectorAll('.cam-btn').forEach(btn => {
+                btn.classList.remove('bg-sky-500', 'text-white', 'font-semibold', 'shadow');
+                btn.classList.add('text-slate-200', 'font-medium');
+            });
+            const active = document.getElementById(`cam-${key}`);
+            if (active) {
+                active.classList.remove('text-slate-200', 'font-medium');
+                active.classList.add('bg-sky-500', 'text-white', 'font-semibold', 'shadow');
+            }
+
+            if (cameraMode === 'walk') {
+                // Teletransportar al jugador a pie al punto elegido
+                const [wx, wz] = poi.walkPos;
+                const groundY = Math.max(0.2, getIslandElevation(wx, wz));
+                player.pos.set(wx, groundY + player.eyeHeight, wz);
+                player.velY = 0;
+                // Mirar hacia el objetivo del POI
+                const dx = poi.lookAt[0] - wx;
+                const dz = poi.lookAt[2] - wz;
+                player.yaw = Math.atan2(-dx, -dz);
+                player.pitch = 0.04;
+                showToast(`📍 Llegaste a: ${poi.title}`);
+            } else {
+                targetCamPos.set(...poi.camPos);
+                targetLookAt.set(...poi.lookAt);
+                isFlying = true;
+                autoRotate = false;
+                controls.autoRotate = false;
+            }
+        }
+
+        function triggerJump() {
+            if (cameraMode === 'walk' && player.onGround) {
+                player.velY = 7.2;
+                player.onGround = false;
+            }
+        }
+
+        // Configurar eventos de Teclado, Ratón y Pantalla Táctil
+        function setupInputs() {
+            window.addEventListener('keydown', (e) => {
+                const k = e.key.toLowerCase();
+                if (k === 'w' || e.key === 'ArrowUp') keys.w = true;
+                if (k === 's' || e.key === 'ArrowDown') keys.s = true;
+                if (k === 'a' || e.key === 'ArrowLeft') keys.a = true;
+                if (k === 'd' || e.key === 'ArrowRight') keys.d = true;
+                if (e.key === 'Shift') keys.shift = true;
+                if (e.code === 'Space') triggerJump();
+            });
+
+            window.addEventListener('keyup', (e) => {
+                const k = e.key.toLowerCase();
+                if (k === 'w' || e.key === 'ArrowUp') keys.w = false;
+                if (k === 's' || e.key === 'ArrowDown') keys.s = false;
+                if (k === 'a' || e.key === 'ArrowLeft') keys.a = false;
+                if (k === 'd' || e.key === 'ArrowRight') keys.d = false;
+                if (e.key === 'Shift') keys.shift = false;
+            });
+
+            const dom = renderer.domElement;
+
+            // Mirar con ratón en Primera Persona (arrastrar o PointerLock)
+            dom.addEventListener('mousedown', (e) => {
+                if (cameraMode !== 'walk') return;
+                isDraggingLook = true;
+                prevPointer.x = e.clientX;
+                prevPointer.y = e.clientY;
+                if (dom.requestPointerLock && document.pointerLockElement !== dom) {
+                    try { dom.requestPointerLock(); } catch (_) {}
+                }
+            });
+
+            window.addEventListener('mouseup', () => { isDraggingLook = false; });
+
+            window.addEventListener('mousemove', (e) => {
+                if (cameraMode !== 'walk') return;
+                if (document.pointerLockElement === dom) {
+                    player.yaw -= e.movementX * 0.0024;
+                    player.pitch -= e.movementY * 0.0024;
+                } else if (isDraggingLook) {
+                    const dx = e.clientX - prevPointer.x;
+                    const dy = e.clientY - prevPointer.y;
+                    prevPointer.x = e.clientX;
+                    prevPointer.y = e.clientY;
+                    player.yaw -= dx * 0.004;
+                    player.pitch -= dy * 0.004;
+                }
+                player.pitch = Math.max(-Math.PI * 0.45, Math.min(Math.PI * 0.45, player.pitch));
+            });
+
+            // Mirar arrastrando en pantalla táctil en Primera Persona
+            let lookTouchId = null;
+            dom.addEventListener('touchstart', (e) => {
+                if (cameraMode !== 'walk') return;
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const t = e.changedTouches[i];
+                    if (t.clientX > window.innerWidth * 0.35 && lookTouchId === null) {
+                        lookTouchId = t.identifier;
+                        prevPointer.x = t.clientX;
+                        prevPointer.y = t.clientY;
+                    }
+                }
+            }, { passive: true });
+
+            dom.addEventListener('touchmove', (e) => {
+                if (cameraMode !== 'walk' || lookTouchId === null) return;
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const t = e.changedTouches[i];
+                    if (t.identifier === lookTouchId) {
+                        const dx = t.clientX - prevPointer.x;
+                        const dy = t.clientY - prevPointer.y;
+                        prevPointer.x = t.clientX;
+                        prevPointer.y = t.clientY;
+                        player.yaw -= dx * 0.0055;
+                        player.pitch -= dy * 0.0055;
+                        player.pitch = Math.max(-Math.PI * 0.45, Math.min(Math.PI * 0.45, player.pitch));
+                    }
+                }
+            }, { passive: true });
+
+            dom.addEventListener('touchend', (e) => {
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === lookTouchId) lookTouchId = null;
+                }
+            });
+
+            // Joystick Virtual Táctil
+            const joyZone = document.getElementById('joystick-zone');
+            const joyKnob = document.getElementById('joystick-knob');
+            let joyTouchId = null;
+
+            joyZone.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const t = e.changedTouches[0];
+                joyTouchId = t.identifier;
+                updateJoystick(t.clientX, t.clientY);
+            }, { passive: false });
+
+            joyZone.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === joyTouchId) {
+                        updateJoystick(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+                    }
+                }
+            }, { passive: false });
+
+            const resetJoystick = () => {
+                joyTouchId = null;
+                joystickVector.x = 0;
+                joystickVector.y = 0;
+                joyKnob.style.transform = `translate(0px, 0px)`;
+            };
+            joyZone.addEventListener('touchend', resetJoystick);
+            joyZone.addEventListener('touchcancel', resetJoystick);
+
+            function updateJoystick(cx, cy) {
+                const rect = joyZone.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+                const maxR = rect.width * 0.38;
+                let dx = cx - centerX;
+                let dy = cy - centerY;
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxR) {
+                    dx = (dx / dist) * maxR;
+                    dy = (dy / dist) * maxR;
+                }
+                joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+                joystickVector.x = dx / maxR;
+                joystickVector.y = dy / maxR;
+            }
+        }
+
+        // Actualización física de caminata en Primera Persona
+        function updateFirstPersonPlayer(dt) {
+            const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+            const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+
+            let moveForward = (keys.w ? 1 : 0) - (keys.s ? 1 : 0) - joystickVector.y;
+            let moveRight = (keys.d ? 1 : 0) - (keys.a ? 1 : 0) + joystickVector.x;
+
+            const moveVec = new THREE.Vector3()
+                .addScaledVector(forward, moveForward)
+                .addScaledVector(right, moveRight);
+
+            const isMoving = moveVec.lengthSq() > 0.001;
+            if (isMoving) {
+                moveVec.normalize();
+                const speed = player.walkSpeed * (keys.shift ? player.sprintMultiplier : 1.0);
+                const nextX = player.pos.x + moveVec.x * speed * dt;
+                const nextZ = player.pos.z + moveVec.z * speed * dt;
+
+                // Evitar que el jugador se hunda en mar profundo (permite caminar hasta la orilla)
+                const nextGround = getIslandElevation(nextX, nextZ);
+                if (nextGround > -0.35) {
+                    player.pos.x = nextX;
+                    player.pos.z = nextZ;
+                }
+                player.bobTimer += dt * (keys.shift ? 13 : 9);
+            } else {
+                player.bobTimer = 0;
+            }
+
+            // Gravedad y altura exacta del terreno
+            const groundHeight = Math.max(-0.35, getIslandElevation(player.pos.x, player.pos.z));
+            player.velY -= 19.5 * dt;
+            player.pos.y += player.velY * dt;
+
+            const minEyeY = groundHeight + player.eyeHeight;
+            if (player.pos.y <= minEyeY) {
+                player.pos.y = minEyeY;
+                player.velY = 0;
+                player.onGround = true;
+            }
+
+            // Balanceo natural de cabeza al caminar (head-bob)
+            const bobOffset = isMoving && player.onGround ? Math.sin(player.bobTimer) * 0.08 : 0;
+            camera.position.set(player.pos.x, player.pos.y + bobOffset, player.pos.z);
+
+            const euler = new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ');
+            camera.quaternion.setFromEuler(euler);
+        }
+
+        // ============================================================================
+        // SINTETIZADOR DE SONIDO AMBIENTAL (MAR, VIENTO, LLUVIA Y TRUENOS)
+        // ============================================================================
+        function toggleAudio() {
+            isAudioEnabled = !isAudioEnabled;
+            const icon = document.getElementById('audio-icon');
+
+            if (isAudioEnabled) {
+                if (!audioCtx) initAmbientAudio();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                icon.textContent = '🔊';
+                updateAudioMix();
+                showToast("🔊 Sonido ambiental activado");
+            } else {
+                icon.textContent = '🔇';
+                if (oceanGain) oceanGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.2);
+                if (windGain) windGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.2);
+                if (rainGain) rainGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.2);
+            }
+        }
+
+        function initAmbientAudio() {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContext();
+
+            // Generar buffer de ruido rosa/blanco para olas, viento y lluvia
+            const bufferSize = audioCtx.sampleRate * 3;
+            const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = noiseBuffer.getChannelData(0);
+            let b0 = 0, b1 = 0, b2 = 0;
+            for (let i = 0; i < bufferSize; i++) {
+                const white = Math.random() * 2 - 1;
+                b0 = 0.99765 * b0 + white * 0.0990460;
+                b1 = 0.96300 * b1 + white * 0.2965164;
+                b2 = 0.57000 * b2 + white * 1.0526913;
+                data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.15;
+            }
+
+            // Canal 1: Olas del océano (filtro paso bajo grave)
+            const oceanSrc = audioCtx.createBufferSource();
+            oceanSrc.buffer = noiseBuffer;
+            oceanSrc.loop = true;
+            const oceanFilter = audioCtx.createBiquadFilter();
+            oceanFilter.type = 'lowpass';
+            oceanFilter.frequency.value = 260;
+            oceanGain = audioCtx.createGain();
+            oceanGain.gain.value = 0;
+            oceanSrc.connect(oceanFilter).connect(oceanGain).connect(audioCtx.destination);
+            oceanSrc.start();
+
+            // Canal 2: Viento en palmeras (filtro paso banda)
+            const windSrc = audioCtx.createBufferSource();
+            windSrc.buffer = noiseBuffer;
+            windSrc.loop = true;
+            const windFilter = audioCtx.createBiquadFilter();
+            windFilter.type = 'bandpass';
+            windFilter.frequency.value = 480;
+            windFilter.Q.value = 1.8;
+            windGain = audioCtx.createGain();
+            windGain.gain.value = 0;
+            windSrc.connect(windFilter).connect(windGain).connect(audioCtx.destination);
+            windSrc.start();
+
+            // Canal 3: Lluvia tropical (filtro paso alto)
+            const rainSrc = audioCtx.createBufferSource();
+            rainSrc.buffer = noiseBuffer;
+            rainSrc.loop = true;
+            const rainFilter = audioCtx.createBiquadFilter();
+            rainFilter.type = 'highpass';
+            rainFilter.frequency.value = 1400;
+            rainGain = audioCtx.createGain();
+            rainGain.gain.value = 0;
+            rainSrc.connect(rainFilter).connect(rainGain).connect(audioCtx.destination);
+            rainSrc.start();
+        }
+
+        function updateAudioMix() {
+            if (!isAudioEnabled || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            oceanGain.gain.setTargetAtTime(0.18 + weatherState.waveHeight * 0.15, now, 0.4);
+            windGain.gain.setTargetAtTime(Math.min(0.45, weatherState.windSpeed * 0.09), now, 0.4);
+            rainGain.gain.setTargetAtTime(weatherState.rainIntensity * 0.28, now, 0.4);
+        }
+
+        function playThunderSound() {
+            if (!isAudioEnabled || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(75, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(24, audioCtx.currentTime + 1.6);
+
+            gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.8);
+
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 1.85);
+        }
+
+        // ============================================================================
+        // ETIQUETAS FLOTANTES Y UTILIDADES UI
+        // ============================================================================
+        function buildFloatingLabels() {
+            const container = document.getElementById('labels-container');
+            container.innerHTML = '';
+            Object.keys(POIS).forEach(key => {
+                const poi = POIS[key];
+                if (!poi.labelPos) return;
+                const el = document.createElement('div');
+                el.id = `label-${key}`;
+                el.className = 'poi-label';
+                el.innerHTML = `<span class="poi-dot"></span><span>${poi.title}</span>`;
+                el.onclick = () => goToPOI(key);
+                container.appendChild(el);
+            });
+        }
+
+        function updateFloatingLabels() {
+            const container = document.getElementById('labels-container');
+            if (!showLabels) {
+                container.style.opacity = '0';
+                container.style.pointerEvents = 'none';
+                return;
+            }
+            container.style.opacity = '1';
+
+            const tempV = new THREE.Vector3();
+            Object.keys(POIS).forEach(key => {
+                const poi = POIS[key];
+                if (!poi.labelPos) return;
+                const el = document.getElementById(`label-${key}`);
+                if (!el) return;
+
+                tempV.set(...poi.labelPos);
+                tempV.project(camera);
+
+                if (tempV.z > 1.0) {
+                    el.style.display = 'none';
+                } else {
+                    el.style.display = 'flex';
+                    el.style.left = `${(tempV.x * 0.5 + 0.5) * window.innerWidth}px`;
+                    el.style.top = `${(-(tempV.y * 0.5) + 0.5) * window.innerHeight}px`;
+                }
+            });
+        }
+
+        function toggleLabels() {
+            showLabels = !showLabels;
+            document.getElementById('btn-labels').style.opacity = showLabels ? '1' : '0.45';
+        }
+
+        function toggleAutoRotate() {
+            if (cameraMode === 'walk') setCameraMode('aerial');
+            autoRotate = !autoRotate;
+            isFlying = false;
+            controls.autoRotate = autoRotate;
+            controls.autoRotateSpeed = 0.85;
+            const btn = document.getElementById('btn-rotate');
+            btn.classList.toggle('bg-sky-500', autoRotate);
+            btn.classList.toggle('text-white', autoRotate);
+        }
+
+        function toggleDeployModal(show) {
+            const m = document.getElementById('deploy-modal');
+            m.classList.toggle('hidden', !show);
+            m.classList.toggle('flex', show);
+        }
+
+        function downloadHTML() {
+            const content = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const blob = new Blob([content], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("⬇️ ¡Archivo index.html descargado!");
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.style.opacity = '1';
+            setTimeout(() => { t.style.opacity = '0'; }, 2600);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // ============================================================================
+        // BUCLE PRINCIPAL DE ANIMACIÓN Y FÍSICA EN TIEMPO REAL
+        // ============================================================================
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            // 1. Actualizar Shader del Océano
+            if (oceanUniforms) {
+                oceanUniforms.uTime.value = elapsed;
+            }
+
+            // 2. Física de Viento en Palmeras, Arbustos y Manga de Viento
+            const wSpd = weatherState.windSpeed;
+            const gust = Math.sin(elapsed * 1.3 * wSpd) * weatherState.windGust;
+
+            for (let i = 0; i < swayPalms.length; i++) {
+                const p = swayPalms[i];
+                const sway = Math.sin(elapsed * 2.1 * wSpd + p.phase) * 0.045 * wSpd + gust * 0.06;
+                p.group.rotation.z = p.baseRotZ + sway;
+                p.group.rotation.x = p.baseRotX + sway * 0.6;
+                p.crown.rotation.z = sway * 1.4;
+            }
+
+            for (let i = 0; i < swayBushes.length; i++) {
+                const b = swayBushes[i];
+                b.mesh.rotation.z = Math.sin(elapsed * 3.0 * wSpd + b.phase) * 0.03 * wSpd;
+            }
+
+            if (windsockMesh) {
+                // La manga de viento se levanta horizontalmente según la velocidad del viento
+                const lift = Math.min(0.45, wSpd * 0.12);
+                windsockMesh.rotation.z = -lift + Math.sin(elapsed * 6.0 * wSpd) * 0.08;
+                windsockMesh.rotation.y = Math.sin(elapsed * 2.5) * 0.15;
+            }
+
+            // 3. Rotor del Helicóptero y Balanceo de Yates en el Mar
+            if (helicopterRotor) {
+                helicopterRotor.rotation.y += dt * (2.5 + wSpd * 1.2);
+            }
+
+            if (boatsGroup) {
+                boatsGroup.children.forEach((b, idx) => {
+                    const wh = weatherState.waveHeight;
+                    b.position.y = 0.08 + Math.sin(elapsed * 2.0 * weatherState.waveSpeed + idx) * (0.14 * wh);
+                    b.rotation.z = Math.sin(elapsed * 1.6 + idx) * (0.06 * wh);
+                    b.rotation.x = Math.cos(elapsed * 1.4 + idx) * (0.04 * wh);
+                });
+            }
+
+            // 4. Animación de Lluvia Tropical y Tormenta Eléctrica
+            if (rainGeo && weatherState.rainIntensity > 0.01) {
+                const pos = rainGeo.attributes.position.array;
+                const fallSpeed = 58.0 + weatherState.windSpeed * 8.0;
+                const windDrift = weatherState.windSpeed * 6.5;
+
+                for (let i = 0; i < pos.length; i += 3) {
+                    pos[i] += windDrift * dt;
+                    pos[i + 1] -= fallSpeed * dt;
+                    if (pos[i + 1] < 0) {
+                        pos[i + 1] = 105;
+                        pos[i] = camera.position.x + (Math.random() - 0.5) * 220;
+                        pos[i + 2] = camera.position.z + (Math.random() - 0.5) * 220;
+                    }
+                }
+                rainGeo.attributes.position.needsUpdate = true;
+            }
+
+            // Relámpagos procedurales en Tormenta
+            if (weatherState.lightningProb > 0) {
+                if (lightningTimer > 0) {
+                    lightningTimer -= dt;
+                    if (lightningTimer <= 0) {
+                        lightningLight.intensity = 0;
+                        document.getElementById('lightning-flash').style.opacity = '0';
+                    }
+                } else if (Math.random() < weatherState.lightningProb) {
+                    lightningTimer = 0.14;
+                    lightningLight.intensity = 8.5;
+                    lightningLight.position.set((Math.random() - 0.5) * 180, 120, (Math.random() - 0.5) * 180);
+                    document.getElementById('lightning-flash').style.opacity = '1';
+                    playThunderSound();
+                }
+            }
+
+            // 5. Actualizar Cámara (Modo Primera Persona vs Vista Aérea)
+            if (cameraMode === 'walk') {
+                updateFirstPersonPlayer(dt);
+            } else {
+                if (isFlying) {
+                    camera.position.lerp(targetCamPos, 0.045);
+                    controls.target.lerp(targetLookAt, 0.055);
+                    if (camera.position.distanceTo(targetCamPos) < 0.4) isFlying = false;
+                }
+                controls.update();
+            }
+
+            updateFloatingLabels();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
